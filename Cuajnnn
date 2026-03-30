@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Live Streaming - V5 Suara Aktif</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #000;
+            overflow: hidden;
+            height: 100vh;
+            width: 100vw;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* Layar Pembuka (Wajib agar video & SUARA bisa autoplay) */
+        #welcome-screen {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: #000;
+            z-index: 9999;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            color: #fff;
+            text-align: center;
+        }
+        .start-btn {
+            background: #ff2b5e;
+            color: #fff;
+            padding: 15px 40px;
+            border-radius: 50px;
+            border: none;
+            font-weight: 800;
+            font-size: 18px;
+            margin-top: 20px;
+            cursor: pointer;
+            animation: pulse 1.5s infinite;
+            box-shadow: 0 4px 15px rgba(255,43,94,0.5);
+        }
+
+        /* PERHATIAN: Atribut 'muted' sudah dihapus di sini */
+        #bg-video {
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            object-fit: cover;
+            z-index: 0;
+            display: none; 
+        }
+
+        .overlay {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: linear-gradient(180deg, rgba(0,0,0,0.3) 0%, transparent 20%, transparent 60%, rgba(0,0,0,0.8) 100%);
+            z-index: 1;
+            pointer-events: none;
+        }
+
+        /* UI Containers */
+        .ui-container {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            z-index: 10;
+            pointer-events: none;
+            display: none;
+        }
+
+        .interactive { pointer-events: auto; }
+
+        /* Top Bar */
+        .top-info {
+            position: absolute;
+            top: 15px; left: 15px;
+            background: rgba(0, 0, 0, 0.5);
+            backdrop-filter: blur(8px);
+            border-radius: 50px;
+            display: flex;
+            align-items: center;
+            padding: 4px 12px 4px 4px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+        .host-img { width: 38px; height: 38px; border-radius: 50%; border: 2px solid #ff2b5e; margin-right: 8px; }
+        .host-text h1 { color: #fff; font-size: 13px; margin: 0; }
+        .host-text p { color: #ccc; font-size: 10px; margin: 0; }
+        .follow-btn {
+            background: #ff2b5e; color: #fff; border: none; border-radius: 20px;
+            font-size: 10px; font-weight: 800; padding: 6px 12px; margin-left: 10px;
+        }
+
+        .top-right { position: absolute; top: 15px; right: 15px; display: flex; gap: 8px; }
+        .viewer-avatar { width: 32px; height: 32px; border-radius: 50%; border: 1px solid #fff; }
+
+        /* Comments */
+        .comments-area {
+            position: absolute; bottom: 90px; left: 15px; width: 80%; height: 220px;
+            display: flex; flex-direction: column; justify-content: flex-end;
+            overflow: hidden;
+            mask-image: linear-gradient(to top, black 70%, transparent 100%);
+            -webkit-mask-image: linear-gradient(to top, black 70%, transparent 100%);
+        }
+        .comment-item {
+            background: rgba(0,0,0,0.4); border-radius: 12px;
+            padding: 6px 12px; margin-top: 6px; display: inline-flex; align-items: flex-start; gap: 8px;
+            animation: slideIn 0.3s ease-out; max-width: fit-content;
+        }
+        .comment-item img { width: 26px; height: 26px; border-radius: 50%; }
+        .comment-text { font-size: 12px; color: #fff; line-height: 1.4; }
+        .username { font-weight: bold; color: #77ffff; }
+        .level-badge { font-size: 9px; padding: 1px 4px; border-radius: 4px; background: orange; font-weight: bold; }
+
+        /* Gift Animations */
+        .gift-banner {
+            position: absolute; top: 25%; left: 15px;
+            background: linear-gradient(90deg, #ff2b5e, transparent);
+            padding: 10px 40px 10px 10px; border-radius: 30px;
+            display: flex; align-items: center; gap: 10px; color: #fff;
+            transform: translateX(-150%); transition: 0.5s; z-index: 50;
+        }
+        .gift-banner.show { transform: translateX(0); }
+        .gift-banner img { width: 40px; height: 40px; border-radius: 50%; border: 2px solid gold; }
+
+        .vehicle-gift {
+            position: absolute; z-index: 100; pointer-events: none;
+            width: 180px; animation: moveVehicle 4s linear forwards;
+        }
+
+        /* Footer */
+        .bottom-controls {
+            position: absolute; bottom: 20px; left: 15px; right: 15px;
+            display: flex; justify-content: space-between; align-items: center;
+        }
+        .input-box {
+            background: rgba(255,255,255,0.2); border-radius: 30px;
+            padding: 10px 20px; color: #fff; font-size: 13px; width: 50%;
+        }
+        .btn-group { display: flex; gap: 10px; }
+        .icon-btn {
+            width: 45px; height: 45px; border-radius: 50%; background: rgba(0,0,0,0.5);
+            display: flex; align-items: center; justify-content: center; color: #fff; font-size: 20px;
+        }
+        .btn-primary { background: #ff2b5e; }
+
+        .like-count { position: absolute; bottom: 80px; right: 15px; color: #fff; font-size: 12px; font-weight: bold; }
+
+        /* Heart Animation */
+        .heart {
+            position: absolute; font-size: 30px; pointer-events: none;
+            animation: fly 1.2s ease-out forwards; z-index: 1000;
+        }
+
+        @keyframes pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.1); } }
+        @keyframes slideIn { from { opacity: 0; transform: translateX(-20px); } to { opacity: 1; transform: translateX(0); } }
+        @keyframes fly {
+            0% { transform: translate(-50%, -50%) scale(0.5); opacity: 1; }
+            100% { transform: translate(-50%, -200px) scale(1.5); opacity: 0; }
+        }
+        @keyframes moveVehicle {
+            0% { left: -200px; }
+            100% { left: 110vw; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Layar Welcome -->
+    <div id="welcome-screen">
+        <div style="background: rgba(255,255,255,0.1); padding: 30px; border-radius: 20px; backdrop-filter: blur(10px);">
+            <img src="https://i.pravatar.cc/150?img=44" style="width: 80px; border-radius: 50%; border: 3px solid #ff2b5e;">
+            <h2 style="margin-top: 15px;">NailiGemoy Lagi Live!</h2>
+            <p style="font-size: 14px; color: #aaa;">Bergabung dengan 1.2k penonton lainnya</p>
+            <button class="start-btn" onclick="startLive()">TONTON SEKARANG</button>
+        </div>
+    </div>
+
+    <!-- Link Iklan Adsterra -->
+    <script>const AD_URL = "https://www.google.com";</script>
+
+    <!-- VIDEO TAG: 'muted' sudah dihilangkan agar ada suaranya -->
+    <video id="bg-video" loop playsinline webkit-playsinline>
+        <!-- GANTI LINK INI DENGAN LINK VIDEO MP4 KAMU YANG ADA SUARANYA -->
+        <source src="https://files.catbox.moe/u84tbe.mp4" type="video/mp4">
+    </video>
+    
+    <div class="overlay"></div>
+
+    <!-- UI Elements -->
+    <div class="ui-container" id="main-ui">
+        <div class="top-info interactive" onclick="openAd()">
+            <img src="https://i.pravatar.cc/150?img=44" class="host-img">
+            <div class="host-text">
+                <h1>NailiGemoy <i class="fa-solid fa-check-circle" style="color: #00f2ff;"></i></h1>
+                <p id="v-count">1.2k Viewers</p>
+            </div>
+            <button class="follow-btn">FOLLOW</button>
+        </div>
+
+        <div class="top-right">
+            <img src="https://i.pravatar.cc/150?img=1" class="viewer-avatar">
+            <img src="https://i.pravatar.cc/150?img=2" class="viewer-avatar">
+            <div class="icon-btn" style="width: 32px; height: 32px; font-size: 14px;"><i class="fa-solid fa-xmark"></i></div>
+        </div>
+
+        <div class="gift-banner" id="g-banner">
+            <img src="" id="g-user-img">
+            <div>
+                <b id="g-user-name" style="color: gold; font-size: 12px;"></b><br>
+                <span id="g-msg" style="font-weight: 800;"></span>
+            </div>
+        </div>
+
+        <div class="comments-area" id="c-box"></div>
+
+        <div class="like-count" id="l-text">❤️ 15.4k</div>
+
+        <div class="bottom-controls interactive">
+            <div class="input-box" onclick="openAd()">Ngobrol yuk...</div>
+            <div class="btn-group">
+                <div class="icon-btn" onclick="openAd()"><i class="fa-solid fa-gift" style="color: gold;"></i></div>
+                <div class="icon-btn" onclick="openAd()"><i class="fa-solid fa-share"></i></div>
+                <div class="icon-btn btn-primary" onclick="openAd()"><i class="fa-solid fa-heart"></i></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const video = document.getElementById('bg-video');
+        const welcome = document.getElementById('welcome-screen');
+        const ui = document.getElementById('main-ui');
+
+        function startLive() {
+            welcome.style.display = 'none';
+            video.style.display = 'block';
+            ui.style.display = 'block';
+            
+            // PAKSA NYALAKAN SUARA
+            video.muted = false; 
+            video.volume = 1.0; 
+            
+            video.play().catch(e => console.log("Video Play Error:", e));
+        }
+
+        function openAd() { window.open(AD_URL, '_blank'); }
+
+        // Heart Click
+        let likes = 15420;
+        document.addEventListener('touchstart', (e) => {
+            if(!e.target.closest('.interactive')) {
+                const t = e.touches[0];
+                createHeart(t.clientX, t.clientY);
+                if(Math.random() < 0.1) openAd();
+            }
+        });
+
+        // Untuk PC test
+        document.addEventListener('mousedown', (e) => {
+            if(!e.target.closest('.interactive')) {
+                createHeart(e.clientX, e.clientY);
+                if(Math.random() < 0.1) openAd();
+            }
+        });
+
+        function createHeart(x, y) {
+            const h = document.createElement('div');
+            h.className = 'heart';
+            h.innerHTML = ['❤️','💖','🔥','✨'][Math.floor(Math.random()*4)];
+            h.style.left = x + 'px';
+            h.style.top = y + 'px';
+            document.body.appendChild(h);
+            setTimeout(() => h.remove(), 1200);
+            likes++;
+            document.getElementById('l-text').innerText = `❤️ ${(likes/1000).toFixed(1)}k`;
+        }
+
+        // Real Comments
+        const chatPool = [
+            {n: "Bang_Jago", m: "Info mabar dong kak! 🎮"},
+            {n: "Siska_Gemoy", m: "Cantik bgt sih heran 😍"},
+            {n: "Pencari_Cuan", m: "Hadirrr mantau dlu"},
+            {n: "User99", m: "Waduh waduhh gawat ini"},
+            {n: "Dika_S", m: "Salam dari Lampung kakk"},
+            {n: "Putri_R", m: "Filter apa kak? bagus bgt"},
+            {n: "Abang_Ganteng", m: "Gift dikit ah buat semangat"}
+        ];
+
+        function addChat() {
+            const b = document.getElementById('c-box');
+            const d = chatPool[Math.floor(Math.random()*chatPool.length)];
+            const div = document.createElement('div');
+            div.className = 'comment-item';
+            div.innerHTML = `
+                <img src="https://i.pravatar.cc/50?u=${d.n}">
+                <div class="comment-text">
+                    <span class="level-badge">Lv.${Math.floor(Math.random()*40)+1}</span>
+                    <span class="username">${d.n}:</span> ${d.m}
+                </div>`;
+            b.appendChild(div);
+            if(b.children.length > 6) b.removeChild(b.firstChild);
+        }
+        setInterval(addChat, 2500);
+
+        // Gift System
+        const gifts = [
+            {n: "Mobil Sport", g: "https://media.tenor.com/b5s8J9wYF8IAAAAi/car-driving.gif", s: "Sultan_Rawamangun"},
+            {n: "Motor GP", g: "https://media.tenor.com/R_W5EONkGEIAAAAi/motorcycle-race.gif", s: "Racer_Boy"}
+        ];
+
+        function showGift() {
+            const gf = gifts[Math.floor(Math.random()*gifts.length)];
+            const ban = document.getElementById('g-banner');
+            document.getElementById('g-user-img').src = `https://i.pravatar.cc/50?u=${gf.s}`;
+            document.getElementById('g-user-name').innerText = gf.s;
+            document.getElementById('g-msg').innerText = `Kirim ${gf.n}!`;
+            
+            ban.classList.add('show');
+            setTimeout(() => ban.classList.remove('show'), 4000);
+
+            const img = document.createElement('img');
+            img.src = gf.g;
+            img.className = 'vehicle-gift';
+            img.style.top = (30 + Math.random()*30) + '%';
+            document.body.appendChild(img);
+            setTimeout(() => img.remove(), 4500);
+        }
+        setInterval(showGift, 15000);
+    </script>
+</body>
+</html>
+
+
